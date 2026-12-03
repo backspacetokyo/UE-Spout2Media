@@ -6,6 +6,8 @@
 #include "MediaCapture.h"
 #include "Spout2MediaOutput.h"
 
+#include <atomic>
+
 #include "Spout2MediaCapture.generated.h"
 
 UCLASS(BlueprintType)
@@ -38,7 +40,26 @@ protected:
 	virtual void OnRHIResourceCaptured_RenderingThread(const FCaptureBaseData& InBaseData, TSharedPtr<FMediaCaptureUserData, ESPMode::ThreadSafe> InUserData, FTextureRHIRef InTexture) override;
 #endif
 
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 5
+	virtual void LockDMATexture_RenderThread(FTextureRHIRef InTexture) override;
+	virtual void UnlockDMATexture_RenderThread(FTextureRHIRef InTexture) override;
+	virtual void WaitForGPU(FRHITexture* InRHITexture) override;
+#endif
+
 private:
+
+#if ENGINE_MAJOR_VERSION == 5 && ENGINE_MINOR_VERSION >= 5
+	struct FTextureFenceState
+	{
+		FGPUFenceRHIRef Fence;
+		bool bArmed = false;
+		bool bFencePending = false;
+	};
+
+	FCriticalSection TextureFencesLock;
+	TMap<FRHITexture*, FTextureFenceState> TextureFences;
+	std::atomic<bool> bStopWaiting{ false };
+#endif
 
 	bool InitSpout(USpout2MediaOutput* Output);
 	bool DisposeSpout();
